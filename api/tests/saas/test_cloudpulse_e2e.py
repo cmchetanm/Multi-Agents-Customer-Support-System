@@ -16,6 +16,7 @@ from sqlalchemy import desc, select
 
 from app.actions.base import ActionDefinition, ActionRiskLevel, ActionResult, ActionStatus
 from app.actions.registry import ActionRegistry
+from app.config import settings
 from app.database import async_session_factory
 from app.gateway.connectors.cloudpulse_connector import CloudPulseSaaSConnector
 from app.gateway.tool_gateway import default_tool_gateway
@@ -67,6 +68,14 @@ class RegenerateApiKeyAction(ActionDefinition):
             message=f"API key for workspace {ws} has been successfully regenerated.",
             details={"workspace_id": ws},
         )
+
+
+@pytest.fixture(autouse=True)
+def _enable_multi_agent_flags(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ensure multi-agent orchestration flags are enabled for CloudPulse E2E tests."""
+    monkeypatch.setattr(settings, "MCSS_MULTI_AGENT_ORCHESTRATION_ENABLED", True)
+    monkeypatch.setattr(settings, "MCSS_MULTI_AGENT_WORKFLOW_ENABLED", True)
+    monkeypatch.setattr(settings, "MCSS_DYNAMIC_TOOL_CALLING_ENABLED", True)
 
 
 @pytest.fixture(scope="module", autouse=True)

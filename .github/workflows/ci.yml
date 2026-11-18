@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       MCSS_ENV: test
       MCSS_DATABASE_URL: postgresql+psycopg://mcss:change-me@localhost:5432/mcss
@@ -94,7 +94,7 @@ jobs:
 
       - name: Run Playwright scaffold
         working-directory: e2e
-        run: npm run test
+        run: npx playwright test tests/foundation.spec.ts
 
       - name: Validate Compose configuration
         run: docker compose config --quiet

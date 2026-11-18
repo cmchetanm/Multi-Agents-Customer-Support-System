@@ -45,6 +45,14 @@ from app.services.job_worker import enqueue_job, run_worker_cycle
 from app.tenancy.context import TenantContext
 
 
+@pytest.fixture(autouse=True)
+def _enable_multi_agent_flags(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ensure multi-agent orchestration flags are enabled for worker benchmark cases."""
+    monkeypatch.setattr(settings, "MCSS_MULTI_AGENT_ORCHESTRATION_ENABLED", True)
+    monkeypatch.setattr(settings, "MCSS_MULTI_AGENT_WORKFLOW_ENABLED", True)
+    monkeypatch.setattr(settings, "MCSS_DYNAMIC_TOOL_CALLING_ENABLED", True)
+
+
 @pytest.fixture(scope="module")
 def benchmark_fixture_cases() -> list[dict[str, Any]]:
     """Load the first 25 functional test cases from support_eval.json fixture."""

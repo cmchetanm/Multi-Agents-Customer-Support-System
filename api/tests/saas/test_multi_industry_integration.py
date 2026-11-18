@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import desc, select
 
+from app.config import settings
 from app.database import async_session_factory
 from app.gateway.tool_gateway import default_tool_gateway
 from app.models.assistant_job import AssistantJob, AssistantJobStatus
@@ -35,6 +36,14 @@ from app.schemas.entities import (
 from app.services.job_worker import enqueue_job, run_worker_cycle
 from app.services.multi_agent_service import _build_tenant_auth_required, _build_tenant_greeting
 from app.prompts.greeting import generate_tenant_greeting_with_llm, generate_tenant_auth_required_with_llm
+
+
+@pytest.fixture(autouse=True)
+def _enable_multi_agent_flags(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ensure multi-agent orchestration flags are enabled for multi-industry E2E tests."""
+    monkeypatch.setattr(settings, "MCSS_MULTI_AGENT_ORCHESTRATION_ENABLED", True)
+    monkeypatch.setattr(settings, "MCSS_MULTI_AGENT_WORKFLOW_ENABLED", True)
+    monkeypatch.setattr(settings, "MCSS_DYNAMIC_TOOL_CALLING_ENABLED", True)
 
 
 @pytest.mark.asyncio

@@ -1,0 +1,13 @@
+title = "MCSS Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow test fixtures and CI test-only placeholders"
+paths = [
+  '''^api/tests/''',
+]
+regexes = [
+  '''ci-test-secret-not-for-production-123456''',
+]

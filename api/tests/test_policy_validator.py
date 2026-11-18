@@ -391,7 +391,7 @@ async def test_handle_assistant_pipeline_unverified_prompt_to_authenticate() -> 
 
         assert msg is not None
         assert msg.sender_type == SenderType.assistant
-        assert "Please log in to your store account" in msg.content
+        assert "please log in to your account first" in msg.content.lower()
         assert msg.metadata_json is not None
         assert msg.metadata_json.get("action") == "clarify"
         assert msg.metadata_json.get("reason") == "authentication_required"
@@ -545,7 +545,7 @@ async def test_unverified_visitor_account_request_prompts_login() -> None:
 
         assert msg is not None
         assert msg.sender_type == SenderType.assistant
-        assert "Please log in to your store account" in msg.content
+        assert "please log in to your account first" in msg.content.lower()
         assert msg.metadata_json.get("action") == "clarify"
         assert msg.metadata_json.get("reason") == "authentication_required"
         assert conv.status == ConversationStatus.open

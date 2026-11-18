@@ -2,18 +2,153 @@
 
 from __future__ import annotations
 
+import hashlib
+import sqlite3
+from pathlib import Path
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.config import settings
 from app.gateway.base import EntityNotFoundError
 from app.gateway.connectors.olist_connector import OlistECommerceConnector
 from app.main import app
 from app.security.customer_auth import CustomerTokenVerifier
 
 
+def _seed_olist_sqlite_db(db_path: Path) -> None:
+    """Create a minimal deterministic Olist SQLite database for tests."""
+    pw_hash = hashlib.sha256(b"Asdf@1234").hexdigest()
+    conn = sqlite3.connect(str(db_path))
+    try:
+        conn.executescript(
+            """
+            CREATE TABLE customers (
+                customer_id TEXT PRIMARY KEY,
+                customer_unique_id TEXT NOT NULL,
+                email TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                city TEXT NOT NULL,
+                state TEXT NOT NULL
+            );
+            CREATE TABLE orders (
+                order_id TEXT PRIMARY KEY,
+                customer_id TEXT NOT NULL,
+                order_status TEXT NOT NULL,
+                purchase_timestamp TEXT,
+                delivered_customer_date TEXT,
+                estimated_delivery_date TEXT
+            );
+            CREATE TABLE order_items (
+                order_id TEXT NOT NULL,
+                item_id INTEGER NOT NULL
+            );
+            CREATE TABLE order_payments (
+                order_id TEXT NOT NULL,
+                payment_value REAL NOT NULL
+            );
+            """
+        )
+        conn.executemany(
+            "INSERT INTO customers VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (
+                    "3ce436f183e68e07877b285a838db11a",
+                    "3ce436f183e68e07877b285a838db11a",
+                    "cust_3ce436f1@olist-store.com",
+                    pw_hash,
+                    "Sao Paulo",
+                    "SP",
+                ),
+                (
+                    "caded193e8e47b8362864762a83db3c5",
+                    "caded193e8e47b8362864762a83db3c5",
+                    "cust_caded193@olist-store.com",
+                    pw_hash,
+                    "Rio de Janeiro",
+                    "RJ",
+                ),
+                (
+                    "1bd3585471932167ab72a84955ebefea",
+                    "1bd3585471932167ab72a84955ebefea",
+                    "cust_1bd35854@olist-store.com",
+                    pw_hash,
+                    "Belo Horizonte",
+                    "MG",
+                ),
+            ],
+        )
+        conn.executemany(
+            "INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (
+                    "00010242fe8c5a6d1ba2dd792cb16214",
+                    "3ce436f183e68e07877b285a838db11a",
+                    "delivered",
+                    "2026-10-01 10:00:00",
+                    "2026-10-05 14:00:00",
+                    "2026-10-08 00:00:00",
+                ),
+                (
+                    "ee64d42b8cf066f35eac1cf57de1aa85",
+                    "caded193e8e47b8362864762a83db3c5",
+                    "shipped",
+                    "2026-10-10 10:00:00",
+                    None,
+                    "2026-10-18 00:00:00",
+                ),
+                (
+                    "1bd35854000000000000000000000001",
+                    "1bd3585471932167ab72a84955ebefea",
+                    "delivered",
+                    "2026-09-01 10:00:00",
+                    "2026-09-04 12:00:00",
+                    "2026-09-06 00:00:00",
+                ),
+                (
+                    "1bd35854000000000000000000000002",
+                    "1bd3585471932167ab72a84955ebefea",
+                    "shipped",
+                    "2026-10-01 10:00:00",
+                    None,
+                    "2026-10-09 00:00:00",
+                ),
+            ],
+        )
+        conn.executemany(
+            "INSERT INTO order_items VALUES (?, ?)",
+            [
+                ("00010242fe8c5a6d1ba2dd792cb16214", 1),
+                ("ee64d42b8cf066f35eac1cf57de1aa85", 1),
+                ("1bd35854000000000000000000000001", 1),
+                ("1bd35854000000000000000000000002", 1),
+            ],
+        )
+        conn.executemany(
+            "INSERT INTO order_payments VALUES (?, ?)",
+            [
+                ("00010242fe8c5a6d1ba2dd792cb16214", 72.19),
+                ("ee64d42b8cf066f35eac1cf57de1aa85", 45.00),
+                ("1bd35854000000000000000000000001", 30.00),
+                ("1bd35854000000000000000000000002", 55.00),
+            ],
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+@pytest.fixture(autouse=True)
+def olist_test_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    db_path = tmp_path / "ecommerce_store.db"
+    _seed_olist_sqlite_db(db_path)
+    monkeypatch.setattr(settings, "ECOMMERCE_DB_PATH", str(db_path))
+    return db_path
+
+
 @pytest.fixture
-def olist_connector():
-    return OlistECommerceConnector()
+def olist_connector(olist_test_db: Path):
+    return OlistECommerceConnector(db_path=olist_test_db)
 
 
 @pytest.mark.asyncio

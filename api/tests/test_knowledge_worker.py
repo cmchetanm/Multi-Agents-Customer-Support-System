@@ -35,19 +35,31 @@ ORG_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
 
 
 async def _get_or_create_user() -> tuple[uuid.UUID, uuid.UUID]:
-    """Return (user_id, org_id) of an existing user, creating one if needed."""
+    """Return (user_id, org_id) of an existing active admin user, creating one if needed."""
     async with async_session_factory() as db:
-        res = await db.execute(select(User).limit(1))
+        res = await db.execute(
+            select(User)
+            .where(
+                User.role == UserRole.admin,
+                User.is_active.is_(True),
+                User.organization_id == ORG_ID,
+            )
+            .limit(1)
+        )
         user = res.scalar_one_or_none()
         if user:
             return user.id, user.organization_id
-        # Ensure organization exists
-        org = Organization(
-            id=ORG_ID,
-            slug="test-org",
-            name="Test Organization",
-        )
-        db.add(org)
+        # Ensure default organization exists before inserting admin user
+        org_res = await db.execute(select(Organization).where(Organization.id == ORG_ID))
+        if not org_res.scalar_one_or_none():
+            db.add(
+                Organization(
+                    id=ORG_ID,
+                    slug="test-org",
+                    name="Test Organization",
+                )
+            )
+            await db.flush()
         new_user = User(
             email=f"wkr-test-{uuid.uuid4().hex[:8]}@example.com",
             password_hash=hash_password("testpassword123"),
